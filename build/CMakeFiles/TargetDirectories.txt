@@ -1,0 +1,13 @@
+/home/jeffy/桌面/Jeffy--C++/build/CMakeFiles/edit_cache.dir
+/home/jeffy/桌面/Jeffy--C++/build/CMakeFiles/rebuild_cache.dir
+/home/jeffy/桌面/Jeffy--C++/build/CMakeFiles/list_install_components.dir
+/home/jeffy/桌面/Jeffy--C++/build/CMakeFiles/install.dir
+/home/jeffy/桌面/Jeffy--C++/build/CMakeFiles/install/local.dir
+/home/jeffy/桌面/Jeffy--C++/build/CMakeFiles/install/strip.dir
+/home/jeffy/桌面/Jeffy--C++/build/src/CMakeFiles/fsuartservo.dir
+/home/jeffy/桌面/Jeffy--C++/build/src/CMakeFiles/edit_cache.dir
+/home/jeffy/桌面/Jeffy--C++/build/src/CMakeFiles/rebuild_cache.dir
+/home/jeffy/桌面/Jeffy--C++/build/src/CMakeFiles/list_install_components.dir
+/home/jeffy/桌面/Jeffy--C++/build/src/CMakeFiles/install.dir
+/home/jeffy/桌面/Jeffy--C++/build/src/CMakeFiles/install/local.dir
+/home/jeffy/桌面/Jeffy--C++/build/src/CMakeFiles/install/strip.dir

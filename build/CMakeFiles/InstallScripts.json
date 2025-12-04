@@ -1,0 +1,8 @@
+{
+	"InstallScripts" : 
+	[
+		"/home/jeffy/\u684c\u9762/Jeffy--C++/build/cmake_install.cmake",
+		"/home/jeffy/\u684c\u9762/Jeffy--C++/build/src/cmake_install.cmake"
+	],
+	"Parallel" : false
+}
