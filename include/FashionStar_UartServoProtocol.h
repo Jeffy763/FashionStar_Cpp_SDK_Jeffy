@@ -1,13 +1,3 @@
-/*
- * Fashion Star总线伺服舵机通信协议
- * - 用户自定义表地址
- * - 通信协议结构体
- * - 数据帧的收发与校验
- * --------------------------
- * 作者: 深圳市华馨京科技有限公司
- * 网站：https://fashionrobo.com/
- * 更新时间: 2025/12/05
-*/
 #ifndef __FASHIONSTAR_UARTSERVOPROTOCOL_H
 #define __FASHIONSTAR_UARTSERVOPROTOCOL_H
 /*--------------------------------------------------------------------------*/
@@ -355,8 +345,6 @@ public:
     void initResponsePack(void);
     /* 发送Ping请求数据包 */
     void sendPing(FSUS_SERVO_ID_T servoId);
-    /* 接收Ping数据响应包 */
-    FSUS_STATUS recvPing(FSUS_SERVO_ID_T *servoId, bool *isOnline);
     /* 发送角度控制请求数据包（简易单圈角度控制） */
     void sendSetAngle(FSUS_SERVO_ID_T servoId, FSUS_SERVO_ANGLE_T angle, FSUS_INTERVAL_T interval, FSUS_SERVO_POSITION_T power);
     /* 发送角度控制请求数据包（高级单圈角度控制--基于周期） */
@@ -365,8 +353,6 @@ public:
     void sendSetAngleByVelocity(FSUS_SERVO_ID_T servoId, FSUS_SERVO_ANGLE_T angle,FSUS_SERVO_SPEED_T velocity, FSUS_INTERVAL_T t_acc, FSUS_INTERVAL_T t_dec, FSUS_POWER_T power);
     /* 发送舵机角度查询请求数据包（单圈） */
     void sendQueryAngle(FSUS_SERVO_ID_T servoId);
-    /* 接收舵机角度查询响应数据包（单圈） */
-    FSUS_STATUS recvQueryAngle(FSUS_SERVO_ID_T *servoId, FSUS_SERVO_ANGLE_T *angle);
     /* 发送角度控制请求数据包（简易多圈角度控制） */
     void sendSetAngleMTurn(FSUS_SERVO_ID_T servoId, FSUS_SERVO_ANGLE_T angle, FSUS_INTERVAL_T_MTURN interval, FSUS_POWER_T power);
     /* 发送角度控制请求数据包（高级多圈角度控制--基于周期） */
@@ -377,8 +363,34 @@ public:
                                      FSUS_INTERVAL_T t_acc,   FSUS_INTERVAL_T t_dec,    FSUS_POWER_T power);
     /* 发送舵机角度查询请求数据包（多圈） */
     void sendQueryAngleMTurn(FSUS_SERVO_ID_T servoId);
-    /* 接收舵机角度查询响应数据包（d多圈） */
-    FSUS_STATUS recvQueryAngleMTurn(FSUS_SERVO_ID_T *servoId, FSUS_SERVO_ANGLE_T *angle);
+    /* 发送阻尼模式请求数据包 */
+    void sendDamping(FSUS_SERVO_ID_T servoId, FSUS_POWER_T power);
+    /* 发送原点设置请求数据包 */
+    void sendSetOriginPoint(FSUS_SERVO_ID_T servoId);
+    /* 发送清除圈数请求数据包 */
+    void sendClearCircleNum(FSUS_SERVO_ID_T servoId);
+    /* 发送异步指令开启请求数据包 */
+    void sendBeginAsync();
+    /* 发送异步指令执行请求数据包 */
+    void sendEndAsync(FSUS_MODE_T mode);
+    /* 发送数据监控请求数据包 */
+    void sendServoMonitior(FSUS_SERVO_ID_T servoId);
+    /* 发送停止指令请求数据包 */ 
+    void sendStopControlMode(FSUS_SERVO_ID_T servoId, FSUS_MODE_T mode, FSUS_POWER_T power);
+    /* 发送舵机同步控制命令 */
+    void sendSyncCommand(FSUS_SERVO_COUNT_T servo_count,FSUS_MODE_T mode, FSUS_Sync_T Syncsend[]);
+    /* 接收舵机同步命令下每个舵机的数据 */
+    FSUS_STATUS recvQuerySyncCommand(FSUS_SERVO_COUNT_T servo_count, FSUS_ServoMonitor Syncmonitor[]);
+/*--------------------------------------------------------------------------*/
+    /* 接收Ping数据响应包 */
+    FSUS_STATUS recvPing(FSUS_SERVO_ID_T *servoId, bool *isOnline);   
+    /* 接收舵机角度查询响应数据包（单圈） */
+    FSUS_STATUS recvQueryAngle(FSUS_SERVO_ID_T *servoId, FSUS_SERVO_ANGLE_T *angle);   
+    /* 接收舵机角度查询响应数据包（多圈） */
+    FSUS_STATUS recvQueryAngleMTurn(FSUS_SERVO_ID_T *servoId, FSUS_SERVO_ANGLE_T *angle); 
+    /* 接收舵机数据监控响应数据包 */ 
+    FSUS_STATUS recvRecvServoMonitor(FSUS_SERVO_ID_T *servoId, FSUS_ServoMonitor *servodata);
+
 /*--------------------------------------------------------------------------*/
 /* 私有 */
 private:
@@ -387,6 +399,8 @@ private:
     itas109::CSerialPort serial;    /* 串口对象 */
     std::queue<uint8_t> recv_queue; /* 接收队列 */
     uint8_t tmp_recv_buffer[1024];  /* 临时串口数据接收缓冲区 */
+    std::vector<FSUS_Sync_T> Syncsend;          /* 使用 std::vector 替代灵活数组 */
+    std::vector<FSUS_ServoMonitor> Syncmonitor; /* 使用 std::vector 替代灵活数组 */
 };
 /*--------------------------------------------------------------------------*/
 }
