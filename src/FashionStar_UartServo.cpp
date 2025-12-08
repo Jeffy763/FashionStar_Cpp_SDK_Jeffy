@@ -122,7 +122,6 @@ void FSUS_Servo::setAngle(FSUS_SERVO_ANGLE_T angle, FSUS_INTERVAL_T interval, FS
     setRawAngle(angleReal2Raw(this->targetAngle), interval, power);
 }
 
-
 /* 设置舵机的原始角度 */
 void FSUS_Servo::setRawAngle(FSUS_SERVO_ANGLE_T rawAngle, FSUS_INTERVAL_T interval, FSUS_POWER_T power){
     this->isMTurn = false;
@@ -274,8 +273,6 @@ uint16_t FSUS_Servo::querymonitor(void){
 void FSUS_Servo::SetStopOnControlMode(uint8_t mode, FSUS_POWER_T power){
     this->protocol->sendStopControlMode(this->servoId, mode, power);
 }
-
-
 
 /* 设置舵机同步的原始角度 */
 void FSUS_Servo::setSyncRawAngle(FSUS_SERVO_COUNT_T servo_count,FSUS_Sync_T Syncsend[]){

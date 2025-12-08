@@ -1,1 +1,0 @@
-/usr/bin/c++ CMakeFiles/servo_ping.dir/servo_ping.cpp.o -o servo_ping   -L/usr/local/bin  -Wl,-rpath,/usr/local/bin -lfsuartservo -lcserialport

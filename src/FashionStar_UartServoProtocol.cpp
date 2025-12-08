@@ -52,7 +52,7 @@ void FSUS_Protocol::write(uint8_t value)
     this->serial.writeData((char *)&value, 1);
 }
 
-/* 串口读取一个字节 */
+/* 从队列读取一个字节 */
 bool FSUS_Protocol::read(uint8_t *value)
 {
     /* 判断队列是否为空 */
@@ -116,6 +116,17 @@ FSUS_CHECKSUM_T FSUS_Protocol::calPackCHeckNum(const FSUS_PACKAGE_T *package)
     return (FSUS_CHECKSUM_T)(CheckNum % 256);
 }
 
+/* 打印所有字节 */
+void printHex(const uint8_t* data, size_t length) 
+{
+    std::cout << std::hex << std::setfill('0');
+    for (size_t i = 0; i < length; ++i) {
+        std::cout << std::setw(2) << static_cast<int>(data[i]) << " ";
+        if ((i + 1) % 16 == 0) std::cout << std::endl;  // 每16个字节换行
+    }
+    std::cout << std::dec << std::endl;  // 恢复十进制格式
+}
+
 /* 加工并发送请求数据包 */
 void FSUS_Protocol::sendPack(void)
 {
@@ -129,7 +140,7 @@ void FSUS_Protocol::sendPack(void)
 
     /* 填充数据包头(0x4c12) */
     SendBuffer[index++] = requestPack.header & 0xFF;
-    SendBuffer[index++] = (requestPack.header >> 8);
+    SendBuffer[index++] = (requestPack.header >> 8) & 0xFF;
 
     /* 填充控制指令ID */
     SendBuffer[index++] = requestPack.cmdId;
@@ -141,7 +152,7 @@ void FSUS_Protocol::sendPack(void)
         /* 实际并不会执行这，数据内容长度始终小于255 */
         SendBuffer[index++] = 0xFF;
         SendBuffer[index++] = requestPack.content_size & 0xFF;
-        SendBuffer[index++] = (requestPack.content_size >> 8);
+        SendBuffer[index++] = (requestPack.content_size >> 8) & 0xFF;
     }
 
     /* 填充内容 */
@@ -154,6 +165,9 @@ void FSUS_Protocol::sendPack(void)
 
     /* 发送整个请求数据包 */
     this->serial.writeData((char *)SendBuffer, index);
+
+    /* 调试-打印请求数据包所有字节 */
+    // printHex(SendBuffer, index);
 }
 
 /* 清空接收队列缓冲区 */
@@ -181,10 +195,10 @@ void FSUS_Protocol::initResponsePack(void)
 FSUS_STATUS FSUS_Protocol::recvPack(void)
 {
     /* 变量声明 */
-    uint32_t start_time = this->millis();
-    responsePack.recv_cnt = 0;
-    uint8_t curByte;
-    uint8_t curIdx = responsePack.recv_cnt;
+    uint32_t start_time = this->millis();   /* 获取开始时间 */
+    responsePack.recv_cnt = 0;  /* 当前收到的字节个数 */
+    uint8_t curByte, curIndex;  /* 接收数据和索引 */
+    FSUS_CHECKSUM_T checkNum;   /* 校验码 */
 
     while (true)
     {
@@ -192,47 +206,48 @@ FSUS_STATUS FSUS_Protocol::recvPack(void)
         if((this->millis() - start_time) > FSUS_TIMEOUT_MS){
             return FSUS_STATUS_TIMEOUT;
         }
+        
         /* 等待有数据读入 */
         if(this->available() == 0){
             continue;
         }
-        
+
         /* 读取单个字节 */
-        uint8_t curByte;
         this->read(&curByte);
 
         /* 写入缓冲区 */
-        uint8_t curIndex = responsePack.recv_cnt;
+        curIndex = responsePack.recv_cnt;
         responsePack.recv_buffer[curIndex] = curByte;
         responsePack.recv_cnt += 1;
 
         /* 校验数据是否完成 */
         if(curIndex == 1){
             /* 校验帧头 */
-            responsePack.header = responsePack.recv_buffer[curIndex - 1];
-            if(responsePack.header!=FSUS_PACK_RESPONSE_HEADER){
+            responsePack.header = responsePack.recv_buffer[curIndex - 1] | curByte << 8;
+            if(responsePack.header != FSUS_PACK_RESPONSE_HEADER){
                 return FSUS_STATUS_WRONG_RESPONSE_HEADER;
             }
-        }else if(curIdx == 2){
+        }else if(curIndex == 2){
             /* 校验控制命令 */
-            responsePack.cmdId = responsePack.recv_buffer[curIndex - 1];
+            responsePack.cmdId = responsePack.recv_buffer[curIndex];
             if(responsePack.cmdId > FSUS_CMD_NUM){
                 return FSUS_STATUS_UNKOWN_CMD_ID;
             }
-        }else if(curIdx == 3){
+        }else if(curIndex == 3){
             /* 校验内容长度 */
-            responsePack.content_size = responsePack.recv_buffer[curIndex - 1];
+            responsePack.content_size = responsePack.recv_buffer[curIndex];
             if(responsePack.content_size > FSUS_PACK_RESPONSE_MAX_SIZE){
                 return FSUS_STATUS_SIZE_TOO_BIG;
             }
-        }else if(curIdx < 4 + responsePack.content_size){
+        }else if(curIndex < (4 + responsePack.content_size)){
             /* 填充控制数据内容 */
-            responsePack.content[curIdx - 4] = responsePack.recv_buffer[curIndex - 1];
-        }else{
+            responsePack.content[curIndex - 4] = responsePack.recv_buffer[curIndex];
+        }else if(curIndex == (4 + responsePack.content_size)){
             /* 校验码 */
-            responsePack.checksum = responsePack.recv_buffer[curIndex - 1];
-            FSUS_CHECKSUM_T checkNum = this->calPackCHeckNum(&responsePack);
+            responsePack.checksum = responsePack.recv_buffer[curIndex];
+            checkNum = this->calPackCHeckNum(&responsePack);
 
+            /* 判断校验码是否正确 */
             if(checkNum != responsePack.checksum){
                 return FSUS_STATUS_CHECKSUM_ERROR;
             }else{
@@ -252,9 +267,9 @@ FSUS_PACKAGE_SIZE_T getPackageSize(const FSUS_PACKAGE_T *package)
 /* 发送Ping请求数据包 */
 void FSUS_Protocol::sendPing(FSUS_SERVO_ID_T servoId)
 {
-    requestPack.cmdId = FSUS_CMD_PING;/* Ping控制命令 */
-    requestPack.content_size = 1;     /* 内容长度 */
-    requestPack.content[0] = servoId; /* 内容--ID */
+    this->requestPack.cmdId = FSUS_CMD_PING;/* Ping控制命令 */
+    this->requestPack.content_size = 1;     /* 内容长度 */
+    this->requestPack.content[0] = servoId; /* 内容--ID */
     /* 发送数据包 */
     this->sendPack();                 
 }
@@ -273,7 +288,6 @@ FSUS_STATUS FSUS_Protocol::recvPing(FSUS_SERVO_ID_T *servoId, bool *isOnline)
     return status;
 }
 
-
 /* 发送SetAngle请求数据包 */
 void FSUS_Protocol::sendSetAngle(FSUS_SERVO_ID_T servoId, FSUS_SERVO_ANGLE_T angle, FSUS_INTERVAL_T interval, FSUS_SERVO_POSITION_T power)
 {
@@ -281,15 +295,15 @@ void FSUS_Protocol::sendSetAngle(FSUS_SERVO_ID_T servoId, FSUS_SERVO_ANGLE_T ang
     int16_t tmp_angle = angle * 10;
 
     /* 加工数据 */
-    requestPack.cmdId = FSUS_CMD_SET_ANGLE;     /* 控制指令ID */
-    requestPack.content_size = 7;               /* 内容长度 */
-    requestPack.content[0] = servoId;           /* 舵机ID */
-    requestPack.content[1] = tmp_angle & 0xFF;  /* 舵机角度 */
-    requestPack.content[2] = tmp_angle >> 8;
-    requestPack.content[3] = interval & 0xFF;   /* 运行周期 */
-    requestPack.content[4] = interval >> 8;
-    requestPack.content[5] = power & 0xFF;      /* 执行功率 */
-    requestPack.content[6] = power >> 8;
+    this->requestPack.cmdId = FSUS_CMD_SET_ANGLE;     /* 控制指令ID */
+    this->requestPack.content_size = 7;               /* 内容长度 */
+    this->requestPack.content[0] = servoId;           /* 舵机ID */
+    this->requestPack.content[1] = tmp_angle & 0xFF;  /* 舵机角度 */
+    this->requestPack.content[2] = tmp_angle >> 8;
+    this->requestPack.content[3] = interval & 0xFF;   /* 运行周期 */
+    this->requestPack.content[4] = interval >> 8;
+    this->requestPack.content[5] = power & 0xFF;      /* 执行功率 */
+    this->requestPack.content[6] = power >> 8;
     /* 发送数据包 */
     this->sendPack();
 }
@@ -301,19 +315,19 @@ void FSUS_Protocol::sendSetAngleByInterval(FSUS_SERVO_ID_T servoId, FSUS_SERVO_A
     int16_t tmp_angle = angle * 10;
 
     /* 加工数据 */
-    requestPack.cmdId = FSUS_CMD_SET_ANGLE_BY_INTERVAL; /* 控制指令ID */
-    requestPack.content_size = 11;                      /* 内容长度 */
-    requestPack.content[0] = servoId;                   /* 舵机ID */
-    requestPack.content[1] = tmp_angle & 0xFF;          /* 舵机角度 */
-    requestPack.content[2] = tmp_angle >> 8;
-    requestPack.content[3] = interval & 0xFF;           /* 运行周期 */
-    requestPack.content[4] = interval >> 8;
-    requestPack.content[5] = t_acc & 0xFF;              /* 加速周期 */
-    requestPack.content[6] = t_acc >> 8;
-    requestPack.content[7] = t_dec & 0xFF;              /* 减速周期 */
-    requestPack.content[8] = t_dec >> 8;
-    requestPack.content[9] = power & 0xFF;              /* 执行功率 */
-    requestPack.content[10] = power >> 8;
+    this->requestPack.cmdId = FSUS_CMD_SET_ANGLE_BY_INTERVAL; /* 控制指令ID */
+    this->requestPack.content_size = 11;                      /* 内容长度 */
+    this->requestPack.content[0] = servoId;                   /* 舵机ID */
+    this->requestPack.content[1] = tmp_angle & 0xFF;          /* 舵机角度 */
+    this->requestPack.content[2] = tmp_angle >> 8;
+    this->requestPack.content[3] = interval & 0xFF;           /* 运行周期 */
+    this->requestPack.content[4] = interval >> 8;
+    this->requestPack.content[5] = t_acc & 0xFF;              /* 加速周期 */
+    this->requestPack.content[6] = t_acc >> 8;
+    this->requestPack.content[7] = t_dec & 0xFF;              /* 减速周期 */
+    this->requestPack.content[8] = t_dec >> 8;
+    this->requestPack.content[9] = power & 0xFF;              /* 执行功率 */
+    this->requestPack.content[10] = power >> 8;
     /* 发送数据包 */
     this->sendPack();
 }
@@ -358,15 +372,19 @@ FSUS_STATUS FSUS_Protocol::recvQueryAngle(FSUS_SERVO_ID_T *servoId, FSUS_SERVO_A
 {
     /* 接收响应数据包 */
     FSUS_STATUS status = this->recvPack();
-    uint16_t angleVal;
-    uint8_t *angleValPtr = (uint8_t *)angleVal;
 
     /* 接收成功标志位 */
     if(status == FSUS_STATUS_SUCCESS){
-        (*servoId) = this->responsePack.content[0];     /* 获取舵机ID */
-        angleValPtr[0] = this->responsePack.content[1]; 
-        angleValPtr[1] = this->responsePack.content[2];
-        (*angle) = 0.1 * (float)angleVal;               /* 获取角度 */
+        /* 获取舵机ID */
+        (*servoId) = this->responsePack.content[0];     
+        
+        /* 小端序直接计算：低位 + (高位 << 8) */
+        int16_t angleVal = static_cast<int16_t>(
+            this->responsePack.content[1] | 
+            (this->responsePack.content[2] << 8)
+        );
+        /* 获取角度 */
+        (*angle) = 0.1f * static_cast<float>(angleVal);  
     }
     this->responsePack.recv_status = status;
 
@@ -408,21 +426,21 @@ void FSUS_Protocol::sendSetAngleMTurnByInterval(FSUS_SERVO_ID_T servoId, FSUS_SE
     /* 变量声明 */
     int32_t tmp_angle = angle * 10;
 
-    this->requestPack.cmdId = FSUS_CMD_SET_ANGLE_MTURN_BY_VELOCITY; /* 控制命令ID */
-    this->requestPack.content_size = 13;                            /* 内容长度 */
+    this->requestPack.cmdId = FSUS_CMD_SET_ANGLE_MTURN_BY_INTERVAL; /* 控制命令ID */
+    this->requestPack.content_size = 15;                            /* 内容长度 */
     this->requestPack.content[0] = servoId;                         /* 舵机ID */
     /* 角度数据加工 */
-    this->requestPack.content[1] = tmp_angle & 0xFF;
+    this->requestPack.content[1] =  tmp_angle & 0xFF;
     this->requestPack.content[2] = (tmp_angle >> 8)  & 0xFF;
     this->requestPack.content[3] = (tmp_angle >> 16) & 0xFF;
     this->requestPack.content[4] = (tmp_angle >> 24) & 0xFF;
     /* 周期数据加工 */
-    this->requestPack.content[5] = interval & 0xFF;
+    this->requestPack.content[5] =  interval & 0xFF;
     this->requestPack.content[6] = (interval >> 8)  & 0xFF;
     this->requestPack.content[7] = (interval >> 16) & 0xFF;
     this->requestPack.content[8] = (interval >> 24) & 0xFF;
     /* 加速周期加工 */
-    this->requestPack.content[9]  = t_acc & 0xFF;
+    this->requestPack.content[9]  =  t_acc & 0xFF;
     this->requestPack.content[10] = (t_acc >> 8) & 0xFF;
     /* 减速周期加工 */
     this->requestPack.content[11]  = t_dec & 0xFF;
@@ -455,14 +473,14 @@ void FSUS_Protocol::sendSetAngleMTurnByVelocity(FSUS_SERVO_ID_T servoId, FSUS_SE
     this->requestPack.content[5] =  tmp_velocity & 0xFF;
     this->requestPack.content[6] = (tmp_velocity >> 8)  & 0xFF;
     /* 加速周期加工 */
-    this->requestPack.content[9]  =  t_acc & 0xFF;
-    this->requestPack.content[10] = (t_acc >> 8) & 0xFF;
+    this->requestPack.content[7]  =  t_acc & 0xFF;
+    this->requestPack.content[8] = (t_acc >> 8) & 0xFF;
     /* 减速周期加工 */
-    this->requestPack.content[11]  = t_dec & 0xFF;
-    this->requestPack.content[12] = (t_dec >> 8) & 0xFF;
+    this->requestPack.content[9]  = t_dec & 0xFF;
+    this->requestPack.content[10] = (t_dec >> 8) & 0xFF;
     /* 功率数据加工 */
-    this->requestPack.content[13]  = power & 0xFF;
-    this->requestPack.content[14] = (power >> 8) & 0xFF;
+    this->requestPack.content[11]  = power & 0xFF;
+    this->requestPack.content[12] = (power >> 8) & 0xFF;
 
     /* 发送数据包 */
     this->sendPack();
@@ -481,10 +499,6 @@ void FSUS_Protocol::sendQueryAngleMTurn(FSUS_SERVO_ID_T servoId)
 
 FSUS_STATUS FSUS_Protocol::recvQueryAngleMTurn(FSUS_SERVO_ID_T *servoId, FSUS_SERVO_ANGLE_T *angle)
 {
-    /* 变量声明 */
-    int32_t angleVal;
-    uint8_t *angleValPtr = (uint8_t *)&angleVal;
-
     /* 接收响应数据包 */
     FSUS_STATUS status = this->recvPack();
 
@@ -492,13 +506,17 @@ FSUS_STATUS FSUS_Protocol::recvQueryAngleMTurn(FSUS_SERVO_ID_T *servoId, FSUS_SE
     if(status == FSUS_STATUS_SUCCESS)
     {
         /* 获取舵机ID */
-        (*servoId) = this->responsePack.content[0];    
-        /* 获取舵机角度 */ 
-        angleValPtr[0] = this->responsePack.content[1];
-        angleValPtr[1] = this->responsePack.content[2];
-        angleValPtr[2] = this->responsePack.content[3];
-        angleValPtr[3] = this->responsePack.content[4];
-        (*angle) = 0.1 * (float)(angleVal);
+        (*servoId) = this->responsePack.content[0];     
+        
+        /* 小端序直接计算：低位 + (高位 << 8) */
+        int16_t angleVal = static_cast<int32_t>(
+            this->responsePack.content[1] | 
+            (this->responsePack.content[2] << 8) |
+            (this->responsePack.content[3] << 16) |
+            (this->responsePack.content[4] << 24)
+        );
+        /* 获取角度 */
+        (*angle) = 0.1f * static_cast<float>(angleVal);  
     }
     responsePack.recv_status = status;
     

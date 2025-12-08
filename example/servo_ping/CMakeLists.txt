@@ -15,12 +15,15 @@ elseif(CMAKE_HOST_UNIX)
     SET(CMAKE_INSTALL_PREFIX "/usr/local/")
 endif()
 
-# 添加依赖的.h文件路径(即hello.h所在的文件夹)
-include_directories(${CMAKE_INSTALL_PREFIX}/include)
-# # 添加link文件夹
+# 添加案例名称
+set(EXAMPLE_NAME servo_ping)
+
+# 添加依赖的.h文件路径
+include_directories(${CMAKE_INSTALL_PREFIX}/include/FashionStar/UServo)
+# 添加link文件夹
 link_directories(${CMAKE_INSTALL_PREFIX}/bin)
 
-# 添加可执行程序hello_demo
-add_executable(servo_ping servo_ping.cpp)
+# 添加可执行程序
+add_executable(${EXAMPLE_NAME} ${EXAMPLE_NAME}.cpp)
 # 添加动态链接库的路径
-target_link_libraries(servo_ping  fsuartservo cserialport)
+target_link_libraries(${EXAMPLE_NAME}  fsuartservo cserialport)

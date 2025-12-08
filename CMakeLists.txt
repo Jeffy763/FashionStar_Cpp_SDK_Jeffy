@@ -15,10 +15,22 @@ elseif(CMAKE_HOST_UNIX)
     SET(CMAKE_INSTALL_PREFIX "/usr/local/")
 endif()
 
-# 添加依赖的.h文件路径(即hello.h所在的文件夹)
+# 添加依赖的.h文件路径
 include_directories(${CMAKE_INSTALL_PREFIX}/include  include)
 # 添加link文件夹
 link_directories(${CMAKE_INSTALL_PREFIX}/bin)
 
 # 构建源码文件
 add_subdirectory(src)
+
+
+
+
+
+
+
+
+
+
+
+

@@ -23,6 +23,24 @@ class DLL_EXPORT FSUS_Servo{
 /*--------------------------------------------------------------------------*/
 /* 利用函数重载实现多种函数调用 */
 public:
+    FSUS_Protocol *protocol;            /* 舵机串口通信协议对象 */
+    FSUS_ServoMonitor servomonitor;     /* 单个舵机数据监控的信息 */
+    FSUS_Sync_T Syncsend[5];            /* 同步命令参数结构体 */
+    FSUS_ServoMonitor Syncmonitor[5];   /* 同步命令舵机数据监控到的信息 */
+    FSUS_SERVO_ID_T servoId;            /* 舵机ID */
+    bool isOnline;                      /* 舵机是否在线 */
+    bool isMTurn;                       /* 舵机是否是多圈模式 */
+    float kAngleReal2Raw;               /* 舵机标定数据-舵机角度与位置之间的比例系数 */
+    float bAngleReal2Raw;               /* 舵机标定数据-舵机角度与位置转换过程中的偏移量 */
+    FSUS_MODE_T sync_mode;              /* 舵机的同步模式 */
+    FSUS_SERVO_ANGLE_T curAngle;        /* 真实的当前角度 */
+    FSUS_SERVO_ANGLE_T targetAngle;     /* 真实的目标角度 */
+    FSUS_SERVO_ANGLE_T curRawAngle;     /* 当前的原始角度 */
+    FSUS_SERVO_ANGLE_T targetRawAngle;  /* 目标原始角度 */
+    FSUS_SERVO_ANGLE_T angleMin;        /* 舵机角度的最小值 */
+    FSUS_SERVO_ANGLE_T angleMax;        /* 舵机角度最大值 */
+    FSUS_SERVO_SPEED_T speed;           /* 舵机转速 单位dps °/s */
+ /*--------------------------------------------------------------------------*/   
     /* 构造函数 */
     FSUS_Servo(uint8_t servoId, FSUS_Protocol *protocol);
     /* 初始化 */
@@ -104,23 +122,6 @@ public:
     uint16_t querySyncMonitor(FSUS_SERVO_COUNT_T servo_count);
 /*--------------------------------------------------------------------------*/
 private:
-    FSUS_Protocol *protocol;            /* 舵机串口通信协议对象 */
-    FSUS_ServoMonitor servomonitor;     /* 单个舵机数据监控的信息 */
-    FSUS_Sync_T Syncsend[5];            /* 同步命令参数结构体 */
-    FSUS_ServoMonitor Syncmonitor[5];   /* 同步命令舵机数据监控到的信息 */
-    FSUS_SERVO_ID_T servoId;            /* 舵机ID */
-    bool isOnline;                      /* 舵机是否在线 */
-    bool isMTurn;                       /* 舵机是否是多圈模式 */
-    float kAngleReal2Raw;               /* 舵机标定数据-舵机角度与位置之间的比例系数 */
-    float bAngleReal2Raw;               /* 舵机标定数据-舵机角度与位置转换过程中的偏移量 */
-    FSUS_MODE_T sync_mode;              /* 舵机的同步模式 */
-    FSUS_SERVO_ANGLE_T curAngle;        /* 真实的当前角度 */
-    FSUS_SERVO_ANGLE_T targetAngle;     /* 真实的目标角度 */
-    FSUS_SERVO_ANGLE_T curRawAngle;     /* 当前的原始角度 */
-    FSUS_SERVO_ANGLE_T targetRawAngle;  /* 目标原始角度 */
-    FSUS_SERVO_ANGLE_T angleMin;        /* 舵机角度的最小值 */
-    FSUS_SERVO_ANGLE_T angleMax;        /* 舵机角度最大值 */
-    FSUS_SERVO_SPEED_T speed;           /* 舵机转速 单位dps °/s */
 };
 /*--------------------------------------------------------------------------*/
 }

@@ -3,7 +3,9 @@
 /*--------------------------------------------------------------------------*/
 /* include */
 #include <iostream>
+#include <iomanip>
 #include <stdint.h>
+#include <string.h>
 #include <time.h>
 #include <string>
 #include <queue>
